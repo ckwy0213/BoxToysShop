@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VG 卡牌專門店 | 即時庫存訂購</title>
+  <style>
+    :root { --primary: #0f172a; --accent: #2563eb; --bg: #f8fafc; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: var(--bg); color: #1e293b; padding-bottom: 80px; }
+    header { background: var(--primary); color: #fff; padding: 16px; text-align: center; position: sticky; top: 0; z-index: 10; }
+    .container { max-width: 960px; margin: 20px auto; padding: 0 15px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
+    .search-box { flex: 1; min-width: 240px; padding: 11px 14px; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 8px; }
+    .search-box:focus { outline: none; border-color: var(--accent); }
+    .stock-toggle { font-size: 14px; display: flex; align-items: center; gap: 6px; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; }
+    .filter-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
+    .filter-btn { padding: 6px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 20px; cursor: pointer; white-space: nowrap; font-size: 14px; }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: bold; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 15px; }
+    .card { background: #fff; border-radius: 8px; padding: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+    .card.sold-out { opacity: 0.65; }
+    .rarity-tag { position: absolute; top: 18px; right: 18px; background: #1e293b; color: #fbbf24; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 4px; }
+    .card img { width: 100%; height: 220px; object-fit: contain; background: #f1f5f9; border-radius: 4px; }
+    .card-code { font-size: 12px; color: #64748b; margin-top: 8px; font-family: monospace; }
+    .card-title { font-weight: bold; margin: 4px 0; font-size: 15px; line-height: 1.3; }
+    .card-meta { font-size: 12px; color: #475569; margin-bottom: 8px; }
+    .card-price { font-size: 17px; font-weight: bold; color: #dc2626; margin-bottom: 10px; }
+    .btn { background: var(--accent); color: #fff; border: none; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .cart-panel { background: #fff; padding: 20px; border-radius: 8px; margin-top: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 10px 0; }
+    .qty-btn { padding: 3px 9px; margin: 0 4px; cursor: pointer; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 4px; }
+    .form-group { margin-top: 12px; }
+    .form-group label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 4px; }
+    .form-group input, .form-group select { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .submit-btn { background: #16a34a; color: #fff; border: none; padding: 13px; width: 100%; border-radius: 6px; font-size: 16px; font-weight: bold; margin-top: 16px; cursor: pointer; }
+    .submit-btn:disabled { background: #94a3b8; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h2 style="margin:0;">🃏 VG 卡牌線上訂購網</h2>
+  <small>即時同步庫存｜免網上付款｜FPS / PayMe / 地鐵面交</small>
+</header>
+
+<div class="container">
+  <!-- 搜尋與庫存篩選 -->
+  <div class="controls">
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋卡號 (DZ-BT01)、卡名或稀有度 (FFR/RRR)..." oninput="renderProducts()">
+    <label class="stock-toggle">
+      <input type="checkbox" id="inStockOnly" onchange="renderProducts()"> 只顯示有現貨
+    </label>
+  </div>
+
+  <!-- 動態國家分類按鈕 -->
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-btn active" onclick="filterCards('ALL', this)">全部國家</button>
+  </div>
+
+  <!-- 商品列表 -->
+  <div class="grid" id="productGrid"><p>正在載入最新卡牌庫存...</p></div>
+
+  <!-- 購物車與結帳區 -->
+  <div class="cart-panel">
+    <h3>🛒 購物車明細</h3>
+    <div id="cartItems"><p style="color:#64748b;">購物車目前是空的</p></div>
+    <h4 style="text-align:right;">總金額：HK$ <span id="totalPrice">0</span></h4>
+
+    <form id="orderForm" onsubmit="submitOrder(event)">
+      <div class="form-group">
+        <label>買家稱呼 *</label>
+        <input type="text" id="buyerName" required placeholder="例如：陳生 / 阿明">
+      </div>
+      <div class="form-group">
+        <label>聯絡電話 (WhatsApp) *</label>
+        <input type="tel" id="buyerPhone" required placeholder="例如：91234567">
+      </div>
+      <div class="form-group">
+        <label>交收及付款方式 *</label>
+        <select id="deliveryMethod">
+          <option value="地鐵站面交 (PayMe/FPS/現金)">地鐵站面交 (PayMe/FPS/現金)</option>
+          <option value="香港平郵 +$5 (需先 PayMe/FPS)">香港平郵 +$5 (需先 PayMe/FPS)</option>
+          <option value="順豐到付 (需先 PayMe/FPS)">順豐到付 (需先 PayMe/FPS)</option>
+        </select>
+      </div>
+      <button type="submit" id="submitBtn" class="submit-btn">送出訂單 (自動扣庫存 + 發送 Email 及 WhatsApp)</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // ====== 店主設定區 (請修改這裡兩行) ======
+  const SHOP_WHATSAPP = "85255902707"; // 改為你的 WhatsApp 號碼 (含852，勿加+)
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec"; // 貼上剛才部署得到的 /exec 網址
+
+  let cardsData = [];
+  let cart = {};
+  let currentNation = 'ALL';
+
+  async function loadCards() {
+    try {
+      const res = await fetch(GAS_API_URL);
+      cardsData = await res.json();
+      buildNationButtons();
+      renderProducts();
+    } catch (err) {
+      document.getElementById('productGrid').innerHTML = '<p style="color:red;">載入失敗，請確認 Apps Script 網址是否正確並設為「所有人可存取」。</p>';
+    }
+  }
+
+  function buildNationButtons() {
+    const bar = document.getElementById('filterBar');
+    const nations = [...new Set(cardsData.map(c => c.nation).filter(Boolean))];
+    bar.innerHTML = `<button class="filter-btn ${currentNation === 'ALL' ? 'active' : ''}" onclick="filterCards('ALL', this)">全部國家</button>`;
+    nations.forEach(n => {
+      bar.innerHTML += `<button class="filter-btn ${currentNation === n ? 'active' : ''}" onclick="filterCards('${n}', this)">${n}</button>`;
+    });
+  }
+
+  function renderProducts() {
+    const grid = document.getElementById('productGrid');
+    const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+    const onlyInStock = document.getElementById('inStockOnly').checked;
+    grid.innerHTML = '';
+
+    const filtered = cardsData.filter(c => {
+      const matchNation = currentNation === 'ALL' || c.nation === currentNation;
+      const matchStock = !onlyInStock || Number(c.stock) > 0;
+      const searchStr = `${c.code} ${c.name} ${c.rarity} ${c.nation}`.toLowerCase();
+      const matchKeyword = !keyword || searchStr.includes(keyword);
+      return matchNation && matchStock && matchKeyword;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<p style="color:#64748b;">找不到符合條件的卡牌。</p>';
+      return;
+    }
+
+    filtered.forEach(card => {
+      const inCartQty = cart[card.id] ? cart[card.id].qty : 0;
+      const remain = Number(card.stock) - inCartQty;
+      const isOut = Number(card.stock) <= 0;
+      const imgUrl = card.image || `https://placehold.co{encodeURIComponent(card.code)}`;
+      
+      grid.innerHTML += `
+        <div class="card ${isOut ? 'sold-out' : ''}">
+          ${card.rarity ? `<span class="rarity-tag">${card.rarity}</span>` : ''}
+          <div>
+            <img src="${imgUrl}" alt="${card.name}">
+            <div class="card-code">${card.code}</div>
+            <div class="card-title">${card.name}</div>
+            <div class="card-meta">${card.nation} ｜ 剩餘庫存: <strong>${remain}</strong></div>
+          </div>
+          <div>
+            <div class="card-price">HK$ ${card.price}</div>
+            <button class="btn" onclick="addToCart('${card.id}')" ${remain <= 0 ? 'disabled' : ''}>
+              ${isOut ? '已售罄' : (remain <= 0 ? '已達庫存上限' : '加入購物車')}
+            </button>
+          </div>
+        </div>`;
+    });
+  }
+
+  function filterCards(nation, btn) {
+    currentNation = nation;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderProducts();
+  }
+
+  function addToCart(id) {
+    const card = cardsData.find(c => String(c.id) === String(id));
+    if (!cart[id]) cart[id] = { ...card, qty: 0 };
+    if (cart[id].qty < Number(card.stock)) {
+      cart[id].qty++;
+      updateCartUI();
+      renderProducts();
+    }
+  }
+
+  function changeQty(id, delta) {
+    if (!cart[id]) return;
+    cart[id].qty += delta;
+    if (cart[id].qty <= 0) delete cart[id];
+    updateCartUI();
+    renderProducts();
+  }
+
+  function updateCartUI() {
+    const container = document.getElementById('cartItems');
+    const items = Object.values(cart);
+    if (items.length === 0) {
+      container.innerHTML = '<p style="color:#64748b;">購物車目前是空的</p>';
+      document.getElementById('totalPrice').innerText = '0';
+      return;
+    }
+    let html = '', total = 0;
+    items.forEach(item => {
+      total += Number(item.price) * item.qty;
+      html += `
+        <div class="cart-item">
+          <div>
+            <strong>${item.name} (${item.rarity})</strong><br>
+            <small>${item.code} ｜ $${item.price} x ${item.qty}</small>
+          </div>
+          <div>
+            <button class="qty-btn" onclick="changeQty('${item.id}', -1)">-</button>
+            <span>${item.qty}</span>
+            <button class="qty-btn" onclick="changeQty('${item.id}', 1)" ${item.qty >= Number(item.stock) ? 'disabled' : ''}>+</button>
+          </div>
+        </div>`;
+    });
+    container.innerHTML = html;
