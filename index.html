@@ -45,7 +45,6 @@
 </header>
 
 <div class="container">
-  <!-- 搜尋與庫存篩選 -->
   <div class="controls">
     <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋卡號 (DZ-BT01)、卡名或稀有度 (FFR/RRR)..." oninput="renderProducts()">
     <label class="stock-toggle">
@@ -53,15 +52,12 @@
     </label>
   </div>
 
-  <!-- 動態國家分類按鈕 -->
   <div class="filter-bar" id="filterBar">
     <button class="filter-btn active" onclick="filterCards('ALL', this)">全部國家</button>
   </div>
 
-  <!-- 商品列表 -->
   <div class="grid" id="productGrid"><p>正在載入最新卡牌庫存...</p></div>
 
-  <!-- 購物車與結帳區 -->
   <div class="cart-panel">
     <h3>🛒 購物車明細</h3>
     <div id="cartItems"><p style="color:#64748b;">購物車目前是空的</p></div>
@@ -90,9 +86,8 @@
 </div>
 
 <script>
-  // ====== 店主設定區 (請修改這裡兩行) ======
-  const SHOP_WHATSAPP = "85255902707"; // 改為你的 WhatsApp 號碼 (含852，勿加+)
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec"; // 貼上剛才部署得到的 /exec 網址
+  const SHOP_WHATSAPP = "85255902707";
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec";
 
   let cardsData = [];
   let cart = {};
