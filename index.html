@@ -172,6 +172,7 @@
       }
 
       var totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
+請謹慎使用程式碼。
 if (currentPage > totalPages) currentPage = totalPages;
 var startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
 var pageItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
@@ -189,15 +190,20 @@ tag.textContent = card.rarity;
 cardDiv.appendChild(tag);
 }
 var topDiv = document.createElement("div");
+var safeCode = String(card.code || "").trim().split("/").join("-");
 var img = document.createElement("img");
-var safeCode = String(card.code || "").trim().replace(///g, "-");
-img.src = card.image || ("images/" + safeCode + ".jpg");
-img.onerror = function() {
-this.onerror = null;
-this.src = imgBase + encodeURIComponent(card.code);
-};
 img.alt = card.name;
 img.loading = "lazy";
+img.onerror = function() {
+if (!this.dataset.triedPng && !card.image) {
+this.dataset.triedPng = "1";
+this.src = "images/" + safeCode + ".png";
+} else {
+this.onerror = null;
+this.src = imgBase + encodeURIComponent(card.code);
+}
+};
+img.src = card.image || ("images/" + safeCode + ".jpg");
 topDiv.appendChild(img);
 var codeDiv = document.createElement("div");
 codeDiv.className = "card-code";
