@@ -17,7 +17,6 @@
     .filter-btn { padding: 6px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 20px; cursor: pointer; white-space: nowrap; font-size: 14px; }
     .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: bold; }
     
-    /* 桌面版每行 5 張，平板 3 張，手機 2 張 */
     .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
     @media (max-width: 960px) { .grid { grid-template-columns: repeat(3, 1fr); } }
     @media (max-width: 560px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
@@ -33,7 +32,6 @@
     .btn { background: var(--accent); color: #fff; border: none; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; font-size: 13px; }
     .btn:disabled { background: #94a3b8; cursor: not-allowed; }
 
-    /* 分頁列樣式 */
     .pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 24px; }
     .page-btn { padding: 7px 12px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; font-size: 14px; color: #1e293b; }
     .page-btn:hover:not(:disabled) { background: #e2e8f0; }
@@ -41,7 +39,6 @@
     .page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .page-info { width: 100%; text-align: center; font-size: 13px; color: #64748b; margin-top: 6px; }
 
-    /* 購物車區塊 */
     .cart-panel { background: #fff; padding: 20px; border-radius: 8px; margin-top: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); scroll-margin-top: 75px; }
     .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding: 10px 0; }
     .qty-btn { padding: 3px 9px; margin: 0 4px; cursor: pointer; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 4px; }
@@ -51,7 +48,6 @@
     .submit-btn { background: #16a34a; color: #fff; border: none; padding: 13px; width: 100%; border-radius: 6px; font-size: 16px; font-weight: bold; margin-top: 16px; cursor: pointer; }
     .submit-btn:disabled { background: #94a3b8; }
 
-    /* 底部懸浮購物車結算列 */
     .floating-cart {
       position: fixed; bottom: 0; left: 0; right: 0;
       background: var(--primary); color: #fff;
@@ -116,12 +112,11 @@
             <option value="順豐到付 (需先 PayMe/FPS)">順豐到付 (需先 PayMe/FPS)</option>
           </select>
         </div>
-        <button type="submit" id="submitBtn" class="submit-btn">送出訂單 (自動扣庫存 + 發送 Email 及 WhatsApp)</button>
+        <button type="submit" id="submitBtn" class="submit-btn">送出訂單</button>
       </form>
     </div>
   </div>
 
-  <!-- 底部懸浮購物車結算列 -->
   <div class="floating-cart" id="floatingCart">
     <div class="floating-cart-inner">
       <div class="floating-summary">
@@ -135,7 +130,7 @@
     var SHOP_WHATSAPP = "85255902707";
     var DEPLOY_ID = "AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw";
     var GAS_API_URL = "https://" + ["script", "google", "com"].join(".") + "/macros/s/" + DEPLOY_ID + "/exec";
-    var ITEMS_PER_PAGE = 50; // 每頁 50 張 (5列 x 10行)
+    var ITEMS_PER_PAGE = 50;
 
     var cardsData = [];
     var cart = {};
@@ -196,10 +191,10 @@
       if (filtered.length === 0) {
         var empty = document.createElement("p");
         empty.style.color = "#64748b";
-empty.textContent = "找不到符合條件的卡牌。";
-grid.appendChild(empty);
-return;
-}
+        empty.textContent = "找不到符合條件的卡牌。";
+        grid.appendChild(empty);
+        return;
+      }
 var totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
 if (currentPage > totalPages) currentPage = totalPages;
 var startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -431,8 +426,16 @@ return { id: i.id, code: i.code, name: i.name, qty: i.qty };
 });
 var result = await res.json();
 if (result.status === "success") {
-var waText = encodeURIComponent("你好！我想訂購以下 VG 卡牌：\n\n買家：" + name + " (" + phone + ")\n交收：" + delivery + "\n\n訂購明細：\n" + summary + "\n\n總金額：HK$ " + total);
-alert("訂單已送出！即將跳轉至 WhatsApp 通知店主。");
+var orderId = result.orderId || "無編號";
+var waText = encodeURIComponent(
+"你好！我想訂購以下 VG 卡牌：\n\n" +
+"訂單編號：" + orderId + "\n" +
+"買家：" + name + " (" + phone + ")\n" +
+"交收：" + delivery + "\n\n" +
+"訂購明細：\n" + summary + "\n\n" +
+"總金額：HK$ " + total
+);
+alert("訂單已送出！\n訂單編號：" + orderId + "\n\n即將跳轉至 WhatsApp 通知店主。");
 cart = {};
 updateCartUI();
 document.getElementById("orderForm").reset();
@@ -445,7 +448,7 @@ alert(result.message || "下單失敗，請稍後再試。");
 alert("連線發生錯誤：" + err.message);
 } finally {
 btn.disabled = false;
-btn.textContent = "送出訂單 (自動扣庫存 + 發送 Email 及 WhatsApp)";
+btn.textContent = "送出訂單";
 }
 }
 loadCards();
