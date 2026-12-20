@@ -88,7 +88,6 @@
   var SHOP_WHATSAPP = "85255902707";
   var DEPLOY_ID = "AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw";
   var GAS_API_URL = "https://" + ["script", "google", "com"].join(".") + "/macros/s/" + DEPLOY_ID + "/exec";
-
   var cardsData = [];
   var cart = {};
   var currentNation = "ALL";
@@ -101,7 +100,7 @@
       buildNationButtons();
       renderProducts();
     } catch (err) {
-      grid.textContent = "載入失敗，請確認 Apps Script 權限是否設為「所有人」。";
+      grid.textContent = "載入失敗：" + err.message;
       grid.style.color = "red";
     }
   }
@@ -128,7 +127,6 @@
     grid.innerHTML = "";
     var keyword = document.getElementById("searchInput").value.trim().toLowerCase();
     var onlyInStock = document.getElementById("inStockOnly").checked;
-
     var filtered = cardsData.filter(function(c) {
       var matchNation = currentNation === "ALL" || c.nation === currentNation;
       var matchStock = !onlyInStock || Number(c.stock) > 0;
@@ -137,20 +135,18 @@
     });
 
     if (filtered.length === 0) {
-      var emptyMsg = document.createElement("p");
-      emptyMsg.style.color = "#64748b";
-      emptyMsg.textContent = "找不到符合條件的卡牌。";
-      grid.appendChild(emptyMsg);
+      var empty = document.createElement("p");
+      empty.style.color = "#64748b";
+      empty.textContent = "找不到符合條件的卡牌。";
+      grid.appendChild(empty);
       return;
     }
 
     var imgBase = "https://" + ["placehold", "co"].join(".") + "/300x400/e2e8f0/475569?text=";
-
     filtered.forEach(function(card) {
       var inCartQty = cart[card.id] ? cart[card.id].qty : 0;
       var remain = Number(card.stock) - inCartQty;
       var isOut = Number(card.stock) <= 0;
-
       var cardDiv = document.createElement("div");
       cardDiv.className = "card" + (isOut ? " sold-out" : "");
 
@@ -214,3 +210,104 @@
     if (!cart[id]) cart[id] = { id: card.id, code: card.code, name: card.name, rarity: card.rarity, price: card.price, stock: card.stock, qty: 0 };
     if (cart[id].qty < Number(card.stock)) {
       cart[id].qty++;
+      updateCartUI();
+renderProducts();
+}
+}
+function changeQty(id, delta) {
+if (!cart[id]) return;
+cart[id].qty += delta;
+if (cart[id].qty <= 0) delete cart[id];
+updateCartUI();
+renderProducts();
+}
+function updateCartUI() {
+var container = document.getElementById("cartItems");
+container.innerHTML = "";
+var items = Object.values(cart);
+if (items.length === 0) {
+var p = document.createElement("p");
+p.style.color = "#64748b";
+p.textContent = "購物車目前是空的";
+container.appendChild(p);
+document.getElementById("totalPrice").textContent = "0";
+return;
+}
+var total = 0;
+items.forEach(function(item) {
+total += Number(item.price) * item.qty;
+var row = document.createElement("div");
+row.className = "cart-item";
+var info = document.createElement("div");
+var strong = document.createElement("strong");
+strong.textContent = item.name + " (" + item.rarity + ")";
+var br = document.createElement("br");
+var small = document.createElement("small");
+small.textContent = item.code + " ｜ $" + item.price + " x " + item.qty;
+info.appendChild(strong);
+info.appendChild(br);
+info.appendChild(small);
+var ctrl = document.createElement("div");
+var minusBtn = document.createElement("button");
+minusBtn.type = "button";
+minusBtn.className = "qty-btn";
+minusBtn.textContent = "-";
+minusBtn.onclick = function() { changeQty(item.id, -1); };
+var qtySpan = document.createElement("span");
+qtySpan.textContent = item.qty;
+var plusBtn = document.createElement("button");
+plusBtn.type = "button";
+plusBtn.className = "qty-btn";
+plusBtn.textContent = "+";
+plusBtn.disabled = item.qty >= Number(item.stock);
+plusBtn.onclick = function() { changeQty(item.id, 1); };
+ctrl.appendChild(minusBtn);
+ctrl.appendChild(qtySpan);
+ctrl.appendChild(plusBtn);
+row.appendChild(info);
+row.appendChild(ctrl);
+container.appendChild(row);
+});
+document.getElementById("totalPrice").textContent = total;
+}
+async function submitOrder(e) {
+e.preventDefault();
+var items = Object.values(cart);
+if (items.length === 0) return alert("購物車是空的，請先選擇卡牌！");
+var btn = document.getElementById("submitBtn");
+btn.disabled = true;
+btn.textContent = "正在處理訂單及扣除庫存...";
+var name = document.getElementById("buyerName").value.trim();
+var phone = document.getElementById("buyerPhone").value.trim();
+var delivery = document.getElementById("deliveryMethod").value;
+var total = 0;
+var summary = items.map(function(item) {
+total += Number(item.price) * item.qty;
+return "• [" + item.code + "] " + item.name + " (" + item.rarity + ") x" + item.qty + " = HK$" + (Number(item.price) * item.qty);
+}).join("\n");
+try {
+var res = await fetch(GAS_API_URL, {
+method: "POST",
+body: JSON.stringify({ name: name, phone: phone, delivery: delivery, summary: summary, total: total, items: items.map(function(i) { return { id: i.id, code: i.code, name: i.name, qty: i.qty }; }) })
+});
+var result = await res.json();
+if (result.status === "success") {
+var waText = encodeURIComponent("你好！我想訂購以下 VG 卡牌：\n\n買家：" + name + " (" + phone + ")\n交收：" + delivery + "\n\n訂購明細：\n" + summary + "\n\n總金額：HK$ " + total);
+alert("訂單已送出並自動扣除庫存！即將跳轉至 WhatsApp 通知店主。");
+cart = {};
+updateCartUI();
+document.getElementById("orderForm").reset();
+await loadCards();
+window.open("https://" + ["wa", "me"].join(".") + "/" + SHOP_WHATSAPP + "?text=" + waText, "_blank");
+} else {
+alert(result.message || "下單失敗，請稍後再試。");
+}
+} catch (err) {
+alert("連線發生錯誤：" + err.message);
+} finally {
+btn.disabled = false;
+btn.textContent = "送出訂單 (自動扣庫存 + 發送 Email 及 WhatsApp)";
+}
+}
+loadCards();
+  </script>、</body>、</html>
