@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>呆呆店 | 即時庫存訂購</title>
+  <title>VG 卡牌專門店 | 即時庫存訂購</title>
   <style>
     :root { --primary: #0f172a; --accent: #2563eb; --bg: #f8fafc; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: var(--bg); color: #1e293b; padding-bottom: 80px; }
@@ -87,7 +87,7 @@
 
 <script>
   const SHOP_WHATSAPP = "85255902707";
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec";
+  const GAS_API_URL = "https://google.com";
 
   let cardsData = [];
   let cart = {};
@@ -137,7 +137,7 @@
       const remain = Number(card.stock) - inCartQty;
       const isOut = Number(card.stock) <= 0;
       const imgUrl = card.image || `https://placehold.co{encodeURIComponent(card.code)}`;
-      
+
       grid.innerHTML += `
         <div class="card ${isOut ? 'sold-out' : ''}">
           ${card.rarity ? `<span class="rarity-tag">${card.rarity}</span>` : ''}
@@ -207,3 +207,4 @@
         </div>`;
     });
     container.innerHTML = html;
+    document.getElementById('totalPrice').innerText = total;
