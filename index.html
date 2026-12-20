@@ -389,44 +389,47 @@ var btn = document.getElementById("submitBtn");
 btn.disabled = true;
 btn.textContent = "正在處理訂單及扣除庫存...";
 var name = document.getElementById("buyerName").value.trim();
-var phone = document.getElementById("buyerPhone").value.trim();
-var delivery = document.getElementById("deliveryMethod").value;
-var total = 0;
-var summary = items.map(function(item) {
-total += Number(item.price) * item.qty;
-return "• [" + item.code + "] " + item.name + " (" + item.rarity + ") x" + item.qty + " = HK$" + (Number(item.price) * item.qty);
-}).join("\n");
-try {
-var res = await fetch(GAS_API_URL, {
-method: "POST",
-body: JSON.stringify({
-name: name,
-phone: phone,
-delivery: delivery,
-summary: summary,
-total: total,
-items: items.map(function(i) {
-return { id: i.id, code: i.code, name: i.name, qty: i.qty };
-})
-})
-});
-var result = await res.json();
-if (result.status === "success") {
-var orderId = result.orderId || "無編號";
-var waText = encodeURIComponent(
-"你好！我想訂購以下 VG 卡牌：\n\n" +
-"訂單編號：" + orderId + "\n" +
-"買家：" + name + " (" + phone + ")\n" +
-"交收：" + delivery + "\n\n" +
-"訂購明細：\n" + summary + "\n\n" +
-"總金額：HK$ " + total
-);
-alert("訂單已送出！\n訂單編號：" + orderId + "\n\n即將跳轉至 WhatsApp 通知店主。");
-cart = {};
-updateCartUI();
-document.getElementById("orderForm").reset();
-await loadCards();
-window.open("https://" + ["wa", "me"].join(".") + "/" + SHOP_WHATSAPP + "?text=" + waText, "_blank");
+      var phone = document.getElementById("buyerPhone").value.trim();
+      var delivery = document.getElementById("deliveryMethod").value;
+      var total = 0;
+
+      var now = new Date();
+      var yyyy = now.getFullYear();
+      var mm = String(now.getMonth() + 1).padStart(2, "0");
+      var dd = String(now.getDate()).padStart(2, "0");
+      var rand = Math.floor(1000 + Math.random() * 9000);
+      var clientOrderId = "VG-" + yyyy + mm + dd + "-" + rand;
+
+      var summary = items.map(function(item) {
+        total += Number(item.price) * item.qty;
+        return "• [" + item.code + "] " + item.name + " (" + item.rarity + ") x" + item.qty + " = HK$" + (Number(item.price) * item.qty);
+      }).join("\n");
+
+      try {
+        var res = await fetch(GAS_API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            orderId: clientOrderId,
+            name: name,
+            phone: phone,
+            delivery: delivery,
+            summary: summary,
+            total: total,
+            items: items.map(function(i) {
+              return { id: i.id, code: i.code, name: i.name, qty: i.qty };
+            })
+          })
+        });
+        var result = await res.json();
+        if (result.status === "success") {
+          var orderId = result.orderId || clientOrderId;
+          var waText = encodeURIComponent("訂單編號：" + orderId);
+          alert("訂單已送出！\n訂單編號：" + orderId + "\n\n即將跳轉至 WhatsApp 通知店主。");
+          cart = {};
+          updateCartUI();
+          document.getElementById("orderForm").reset();
+          await loadCards();
+          window.open("https://" + ["wa", "me"].join(".") + "/" + SHOP_WHATSAPP + "?text=" + waText, "_blank");
 } else {
 alert(result.message || "下單失敗，請稍後再試。");
 }
