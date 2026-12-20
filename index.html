@@ -52,7 +52,7 @@
   </div>
 
   <div class="filter-bar" id="filterBar">
-    <button class="filter-btn active" onclick="filterCards('ALL', this)">全部國家</button>
+    <button class="filter-btn active" onclick="filterCards('ALL', this)">全部</button>
   </div>
 
   <div class="grid" id="productGrid"><p>正在載入最新卡牌庫存...</p></div>
@@ -115,7 +115,7 @@
     nations.forEach(function(n) {
       var btn = document.createElement("button");
       btn.className = "filter-btn" + (currentNation === n ? " active" : "");
-      btn.textContent = n === "ALL" ? "全部國家" : n;
+      btn.textContent = n === "ALL" ? "全部" : n;
       btn.onclick = function() { filterCards(n, btn); };
       bar.appendChild(btn);
     });
@@ -293,7 +293,7 @@ body: JSON.stringify({ name: name, phone: phone, delivery: delivery, summary: su
 var result = await res.json();
 if (result.status === "success") {
 var waText = encodeURIComponent("你好！我想訂購以下 VG 卡牌：\n\n買家：" + name + " (" + phone + ")\n交收：" + delivery + "\n\n訂購明細：\n" + summary + "\n\n總金額：HK$ " + total);
-alert("訂單已送出並自動扣除庫存！即將跳轉至 WhatsApp 通知店主。");
+alert("訂單已送出！即將跳轉至 WhatsApp 通知店主。");
 cart = {};
 updateCartUI();
 document.getElementById("orderForm").reset();
@@ -306,7 +306,7 @@ alert(result.message || "下單失敗，請稍後再試。");
 alert("連線發生錯誤：" + err.message);
 } finally {
 btn.disabled = false;
-btn.textContent = "送出訂單 (自動扣庫存 + 發送 Email 及 WhatsApp)";
+btn.textContent = "送出訂單";
 }
 }
 loadCards();
