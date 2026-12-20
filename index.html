@@ -94,31 +94,38 @@
   var currentNation = "ALL";
 
   async function loadCards() {
+    var grid = document.getElementById("productGrid");
     try {
       var res = await fetch(GAS_API_URL);
       cardsData = await res.json();
       buildNationButtons();
       renderProducts();
     } catch (err) {
-      document.getElementById("productGrid").innerHTML = "<p style='color:red;'>載入失敗，請確認 Apps Script 權限是否設為「所有人」。</p>";
+      grid.textContent = "載入失敗，請確認 Apps Script 權限是否設為「所有人」。";
+      grid.style.color = "red";
     }
   }
 
   function buildNationButtons() {
     var bar = document.getElementById("filterBar");
-    var nations = [];
+    bar.innerHTML = "";
+    var nations = ["ALL"];
     cardsData.forEach(function(c) {
       if (c.nation && nations.indexOf(c.nation) === -1) nations.push(c.nation);
     });
-    var html = '<button class="filter-btn ' + (currentNation === "ALL" ? "active" : "") + '" onclick="filterCards(\'ALL\', this)">全部國家</button>';
     nations.forEach(function(n) {
-      html += '<button class="filter-btn ' + (currentNation === n ? "active" : "") + '" onclick="filterCards(\'' + n + '\', this)">' + n + '</button>';
+      var btn = document.createElement("button");
+      btn.className = "filter-btn" + (currentNation === n ? " active" : "");
+      btn.textContent = n === "ALL" ? "全部國家" : n;
+      btn.onclick = function() { filterCards(n, btn); };
+      bar.appendChild(btn);
     });
-    bar.innerHTML = html;
   }
 
   function renderProducts() {
     var grid = document.getElementById("productGrid");
+    grid.style.color = "";
+    grid.innerHTML = "";
     var keyword = document.getElementById("searchInput").value.trim().toLowerCase();
     var onlyInStock = document.getElementById("inStockOnly").checked;
 
@@ -130,34 +137,68 @@
     });
 
     if (filtered.length === 0) {
-      grid.innerHTML = "<p style='color:#64748b;'>找不到符合條件的卡牌。</p>";
+      var emptyMsg = document.createElement("p");
+      emptyMsg.style.color = "#64748b";
+      emptyMsg.textContent = "找不到符合條件的卡牌。";
+      grid.appendChild(emptyMsg);
       return;
     }
 
     var imgBase = "https://" + ["placehold", "co"].join(".") + "/300x400/e2e8f0/475569?text=";
-    var html = "";
+
     filtered.forEach(function(card) {
       var inCartQty = cart[card.id] ? cart[card.id].qty : 0;
       var remain = Number(card.stock) - inCartQty;
       var isOut = Number(card.stock) <= 0;
-      var imgUrl = card.image || (imgBase + encodeURIComponent(card.code));
-      var btnText = isOut ? "已售罄" : (remain <= 0 ? "已達庫存上限" : "加入購物車");
 
-      html += '<div class="card ' + (isOut ? "sold-out" : "") + '">' +
-        (card.rarity ? '<span class="rarity-tag">' + card.rarity + '</span>' : '') +
-        '<div>' +
-          '<img src="' + imgUrl + '" alt="' + card.name + '">' +
-          '<div class="card-code">' + card.code + '</div>' +
-          '<div class="card-title">' + card.name + '</div>' +
-          '<div class="card-meta">' + card.nation + ' ｜ 剩餘庫存: <strong>' + remain + '</strong></div>' +
-        '</div>' +
-        '<div>' +
-          '<div class="card-price">HK$ ' + card.price + '</div>' +
-          '<button class="btn" onclick="addToCart(\'' + card.id + '\')" ' + (remain <= 0 ? "disabled" : "") + '>' + btnText + '</button>' +
-        '</div>' +
-      '</div>';
+      var cardDiv = document.createElement("div");
+      cardDiv.className = "card" + (isOut ? " sold-out" : "");
+
+      if (card.rarity) {
+        var tag = document.createElement("span");
+        tag.className = "rarity-tag";
+        tag.textContent = card.rarity;
+        cardDiv.appendChild(tag);
+      }
+
+      var topDiv = document.createElement("div");
+      var img = document.createElement("img");
+      img.src = card.image || (imgBase + encodeURIComponent(card.code));
+      img.alt = card.name;
+      topDiv.appendChild(img);
+
+      var codeDiv = document.createElement("div");
+      codeDiv.className = "card-code";
+      codeDiv.textContent = card.code;
+      topDiv.appendChild(codeDiv);
+
+      var titleDiv = document.createElement("div");
+      titleDiv.className = "card-title";
+      titleDiv.textContent = card.name;
+      topDiv.appendChild(titleDiv);
+
+      var metaDiv = document.createElement("div");
+      metaDiv.className = "card-meta";
+      metaDiv.textContent = card.nation + " ｜ 剩餘庫存: " + remain;
+      topDiv.appendChild(metaDiv);
+
+      var botDiv = document.createElement("div");
+      var priceDiv = document.createElement("div");
+      priceDiv.className = "card-price";
+      priceDiv.textContent = "HK$ " + card.price;
+      botDiv.appendChild(priceDiv);
+
+      var addBtn = document.createElement("button");
+      addBtn.className = "btn";
+      addBtn.disabled = remain <= 0;
+      addBtn.textContent = isOut ? "已售罄" : (remain <= 0 ? "已達庫存上限" : "加入購物車");
+      addBtn.onclick = function() { addToCart(card.id); };
+      botDiv.appendChild(addBtn);
+
+      cardDiv.appendChild(topDiv);
+      cardDiv.appendChild(botDiv);
+      grid.appendChild(cardDiv);
     });
-    grid.innerHTML = html;
   }
 
   function filterCards(nation, btn) {
@@ -173,31 +214,3 @@
     if (!cart[id]) cart[id] = { id: card.id, code: card.code, name: card.name, rarity: card.rarity, price: card.price, stock: card.stock, qty: 0 };
     if (cart[id].qty < Number(card.stock)) {
       cart[id].qty++;
-      updateCartUI();
-      renderProducts();
-    }
-  }
-
-  function changeQty(id, delta) {
-    if (!cart[id]) return;
-    cart[id].qty += delta;
-    if (cart[id].qty <= 0) delete cart[id];
-    updateCartUI();
-    renderProducts();
-  }
-
-  function updateCartUI() {
-    var container = document.getElementById("cartItems");
-    var items = Object.values(cart);
-    if (items.length === 0) {
-      container.innerHTML = "<p style='color:#64748b;'>購物車目前是空的</p>";
-      document.getElementById("totalPrice").innerText = "0";
-      return;
-    }
-    var html = "";
-    var total = 0;
-    items.forEach(function(item) {
-      total += Number(item.price) * item.qty;
-      html += '<div class="cart-item">' +
-        '<div><strong>' + item.name + ' (' + item.rarity + ')</strong><br><small>' + item.code + ' ｜ $' + item.price + ' x ' + item.qty + '</small></div>' +
-        '<div>' +
