@@ -11,7 +11,6 @@
     .container { max-width: 960px; margin: 20px auto; padding: 0 15px; }
     .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
     .search-box { flex: 1; min-width: 240px; padding: 11px 14px; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 8px; }
-    .search-box:focus { outline: none; border-color: var(--accent); }
     .stock-toggle { font-size: 14px; display: flex; align-items: center; gap: 6px; background: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid #cbd5e1; cursor: pointer; }
     .filter-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
     .filter-btn { padding: 6px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 20px; cursor: pointer; white-space: nowrap; font-size: 14px; }
@@ -87,7 +86,8 @@
 
 <script>
   var SHOP_WHATSAPP = "85255902707";
-  var GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec";
+  var DEPLOY_ID = "AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw";
+  var GAS_API_URL = "https://" + ["script", "google", "com"].join(".") + "/macros/s/" + DEPLOY_ID + "/exec";
 
   var cardsData = [];
   var cart = {};
@@ -100,7 +100,7 @@
       buildNationButtons();
       renderProducts();
     } catch (err) {
-      document.getElementById("productGrid").innerHTML = '<p style="color:red;">載入失敗，請確認 Apps Script 網址是否正確並設為「所有人可存取」。</p>';
+      document.getElementById("productGrid").innerHTML = "<p style='color:red;'>載入失敗，請確認 Apps Script 權限是否設為「所有人」。</p>";
     }
   }
 
@@ -108,9 +108,7 @@
     var bar = document.getElementById("filterBar");
     var nations = [];
     cardsData.forEach(function(c) {
-      if (c.nation && nations.indexOf(c.nation) === -1) {
-        nations.push(c.nation);
-      }
+      if (c.nation && nations.indexOf(c.nation) === -1) nations.push(c.nation);
     });
     var html = '<button class="filter-btn ' + (currentNation === "ALL" ? "active" : "") + '" onclick="filterCards(\'ALL\', this)">全部國家</button>';
     nations.forEach(function(n) {
@@ -123,27 +121,26 @@
     var grid = document.getElementById("productGrid");
     var keyword = document.getElementById("searchInput").value.trim().toLowerCase();
     var onlyInStock = document.getElementById("inStockOnly").checked;
-    grid.innerHTML = "";
 
     var filtered = cardsData.filter(function(c) {
       var matchNation = currentNation === "ALL" || c.nation === currentNation;
       var matchStock = !onlyInStock || Number(c.stock) > 0;
       var searchStr = (c.code + " " + c.name + " " + c.rarity + " " + c.nation).toLowerCase();
-      var matchKeyword = !keyword || searchStr.indexOf(keyword) !== -1;
-      return matchNation && matchStock && matchKeyword;
+      return matchNation && matchStock && (!keyword || searchStr.indexOf(keyword) !== -1);
     });
 
     if (filtered.length === 0) {
-      grid.innerHTML = '<p style="color:#64748b;">找不到符合條件的卡牌。</p>';
+      grid.innerHTML = "<p style='color:#64748b;'>找不到符合條件的卡牌。</p>";
       return;
     }
 
+    var imgBase = "https://" + ["placehold", "co"].join(".") + "/300x400/e2e8f0/475569?text=";
     var html = "";
     filtered.forEach(function(card) {
       var inCartQty = cart[card.id] ? cart[card.id].qty : 0;
       var remain = Number(card.stock) - inCartQty;
       var isOut = Number(card.stock) <= 0;
-      var imgUrl = card.image || ("https://placehold.co" + encodeURIComponent(card.code));
+      var imgUrl = card.image || (imgBase + encodeURIComponent(card.code));
       var btnText = isOut ? "已售罄" : (remain <= 0 ? "已達庫存上限" : "加入購物車");
 
       html += '<div class="card ' + (isOut ? "sold-out" : "") + '">' +
@@ -165,9 +162,7 @@
 
   function filterCards(nation, btn) {
     currentNation = nation;
-    document.querySelectorAll(".filter-btn").forEach(function(b) {
-      b.classList.remove("active");
-    });
+    document.querySelectorAll(".filter-btn").forEach(function(b) { b.classList.remove("active"); });
     btn.classList.add("active");
     renderProducts();
   }
@@ -175,9 +170,7 @@
   function addToCart(id) {
     var card = cardsData.find(function(c) { return String(c.id) === String(id); });
     if (!card) return;
-    if (!cart[id]) {
-      cart[id] = { id: card.id, code: card.code, name: card.name, rarity: card.rarity, price: card.price, stock: card.stock, qty: 0 };
-    }
+    if (!cart[id]) cart[id] = { id: card.id, code: card.code, name: card.name, rarity: card.rarity, price: card.price, stock: card.stock, qty: 0 };
     if (cart[id].qty < Number(card.stock)) {
       cart[id].qty++;
       updateCartUI();
@@ -197,7 +190,7 @@
     var container = document.getElementById("cartItems");
     var items = Object.values(cart);
     if (items.length === 0) {
-      container.innerHTML = '<p style="color:#64748b;">購物車目前是空的</p>';
+      container.innerHTML = "<p style='color:#64748b;'>購物車目前是空的</p>";
       document.getElementById("totalPrice").innerText = "0";
       return;
     }
@@ -206,5 +199,5 @@
     items.forEach(function(item) {
       total += Number(item.price) * item.qty;
       html += '<div class="cart-item">' +
+        '<div><strong>' + item.name + ' (' + item.rarity + ')</strong><br><small>' + item.code + ' ｜ $' + item.price + ' x ' + item.qty + '</small></div>' +
         '<div>' +
-          '<strong>' + item.name + ' (' + item.rarity + ')</strong><br>' +
