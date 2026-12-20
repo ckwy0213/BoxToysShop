@@ -86,45 +86,50 @@
 </div>
 
 <script>
-  const SHOP_WHATSAPP = "85255902707";
-  const DEPLOY_ID = "AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw";
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec" + DEPLOY_ID + "/exec";
+  var SHOP_WHATSAPP = "85255902707";
+  var GAS_API_URL = "https://script.google.com/macros/s/AKfycbxfRx1i0bjsBABC0uueEU7l7T-2oVd-ipCj7oCQ2LGM1h3EsinVUKKd3NJ6nW7S5nzRsw/exec";
 
-  let cardsData = [];
-  let cart = {};
-  let currentNation = 'ALL';
+  var cardsData = [];
+  var cart = {};
+  var currentNation = "ALL";
 
   async function loadCards() {
     try {
-      const res = await fetch(GAS_API_URL);
+      var res = await fetch(GAS_API_URL);
       cardsData = await res.json();
       buildNationButtons();
       renderProducts();
     } catch (err) {
-      document.getElementById('productGrid').innerHTML = '<p style="color:red;">載入失敗，請確認 Apps Script 網址是否正確並設為「所有人可存取」。</p>';
+      document.getElementById("productGrid").innerHTML = '<p style="color:red;">載入失敗，請確認 Apps Script 網址是否正確並設為「所有人可存取」。</p>';
     }
   }
 
   function buildNationButtons() {
-    const bar = document.getElementById('filterBar');
-    const nations = [...new Set(cardsData.map(c => c.nation).filter(Boolean))];
-    bar.innerHTML = `<button class="filter-btn ${currentNation === 'ALL' ? 'active' : ''}" onclick="filterCards('ALL', this)">全部國家</button>`;
-    nations.forEach(n => {
-      bar.innerHTML += `<button class="filter-btn ${currentNation === n ? 'active' : ''}" onclick="filterCards('${n}', this)">${n}</button>`;
+    var bar = document.getElementById("filterBar");
+    var nations = [];
+    cardsData.forEach(function(c) {
+      if (c.nation && nations.indexOf(c.nation) === -1) {
+        nations.push(c.nation);
+      }
     });
+    var html = '<button class="filter-btn ' + (currentNation === "ALL" ? "active" : "") + '" onclick="filterCards(\'ALL\', this)">全部國家</button>';
+    nations.forEach(function(n) {
+      html += '<button class="filter-btn ' + (currentNation === n ? "active" : "") + '" onclick="filterCards(\'' + n + '\', this)">' + n + '</button>';
+    });
+    bar.innerHTML = html;
   }
 
   function renderProducts() {
-    const grid = document.getElementById('productGrid');
-    const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
-    const onlyInStock = document.getElementById('inStockOnly').checked;
-    grid.innerHTML = '';
+    var grid = document.getElementById("productGrid");
+    var keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+    var onlyInStock = document.getElementById("inStockOnly").checked;
+    grid.innerHTML = "";
 
-    const filtered = cardsData.filter(c => {
-      const matchNation = currentNation === 'ALL' || c.nation === currentNation;
-      const matchStock = !onlyInStock || Number(c.stock) > 0;
-      const searchStr = `${c.code} ${c.name} ${c.rarity} ${c.nation}`.toLowerCase();
-      const matchKeyword = !keyword || searchStr.includes(keyword);
+    var filtered = cardsData.filter(function(c) {
+      var matchNation = currentNation === "ALL" || c.nation === currentNation;
+      var matchStock = !onlyInStock || Number(c.stock) > 0;
+      var searchStr = (c.code + " " + c.name + " " + c.rarity + " " + c.nation).toLowerCase();
+      var matchKeyword = !keyword || searchStr.indexOf(keyword) !== -1;
       return matchNation && matchStock && matchKeyword;
     });
 
@@ -133,42 +138,46 @@
       return;
     }
 
-    filtered.forEach(card => {
-      const inCartQty = cart[card.id] ? cart[card.id].qty : 0;
-      const remain = Number(card.stock) - inCartQty;
-      const isOut = Number(card.stock) <= 0;
-      const placeholderImg = "https://" + "placehold.co/300x400/e2e8f0/475569?text=" + encodeURIComponent(card.code);
-      const imgUrl = card.image || placeholderImg;
+    var html = "";
+    filtered.forEach(function(card) {
+      var inCartQty = cart[card.id] ? cart[card.id].qty : 0;
+      var remain = Number(card.stock) - inCartQty;
+      var isOut = Number(card.stock) <= 0;
+      var imgUrl = card.image || ("https://placehold.co" + encodeURIComponent(card.code));
+      var btnText = isOut ? "已售罄" : (remain <= 0 ? "已達庫存上限" : "加入購物車");
 
-      grid.innerHTML += `
-        <div class="card ${isOut ? 'sold-out' : ''}">
-          ${card.rarity ? `<span class="rarity-tag">${card.rarity}</span>` : ''}
-          <div>
-            <img src="${imgUrl}" alt="${card.name}">
-            <div class="card-code">${card.code}</div>
-            <div class="card-title">${card.name}</div>
-            <div class="card-meta">${card.nation} ｜ 剩餘庫存: <strong>${remain}</strong></div>
-          </div>
-          <div>
-            <div class="card-price">HK$ ${card.price}</div>
-            <button class="btn" onclick="addToCart('${card.id}')" ${remain <= 0 ? 'disabled' : ''}>
-              ${isOut ? '已售罄' : (remain <= 0 ? '已達庫存上限' : '加入購物車')}
-            </button>
-          </div>
-        </div>`;
+      html += '<div class="card ' + (isOut ? "sold-out" : "") + '">' +
+        (card.rarity ? '<span class="rarity-tag">' + card.rarity + '</span>' : '') +
+        '<div>' +
+          '<img src="' + imgUrl + '" alt="' + card.name + '">' +
+          '<div class="card-code">' + card.code + '</div>' +
+          '<div class="card-title">' + card.name + '</div>' +
+          '<div class="card-meta">' + card.nation + ' ｜ 剩餘庫存: <strong>' + remain + '</strong></div>' +
+        '</div>' +
+        '<div>' +
+          '<div class="card-price">HK$ ' + card.price + '</div>' +
+          '<button class="btn" onclick="addToCart(\'' + card.id + '\')" ' + (remain <= 0 ? "disabled" : "") + '>' + btnText + '</button>' +
+        '</div>' +
+      '</div>';
     });
+    grid.innerHTML = html;
   }
 
   function filterCards(nation, btn) {
     currentNation = nation;
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    document.querySelectorAll(".filter-btn").forEach(function(b) {
+      b.classList.remove("active");
+    });
+    btn.classList.add("active");
     renderProducts();
   }
 
   function addToCart(id) {
-    const card = cardsData.find(c => String(c.id) === String(id));
-    if (!cart[id]) cart[id] = { ...card, qty: 0 };
+    var card = cardsData.find(function(c) { return String(c.id) === String(id); });
+    if (!card) return;
+    if (!cart[id]) {
+      cart[id] = { id: card.id, code: card.code, name: card.name, rarity: card.rarity, price: card.price, stock: card.stock, qty: 0 };
+    }
     if (cart[id].qty < Number(card.stock)) {
       cart[id].qty++;
       updateCartUI();
@@ -185,25 +194,17 @@
   }
 
   function updateCartUI() {
-    const container = document.getElementById('cartItems');
-    const items = Object.values(cart);
+    var container = document.getElementById("cartItems");
+    var items = Object.values(cart);
     if (items.length === 0) {
       container.innerHTML = '<p style="color:#64748b;">購物車目前是空的</p>';
-      document.getElementById('totalPrice').innerText = '0';
+      document.getElementById("totalPrice").innerText = "0";
       return;
     }
-    let html = '', total = 0;
-    items.forEach(item => {
+    var html = "";
+    var total = 0;
+    items.forEach(function(item) {
       total += Number(item.price) * item.qty;
-      html += `
-        <div class="cart-item">
-          <div>
-            <strong>${item.name} (${item.rarity})</strong><br>
-            <small>${item.code} ｜ $${item.price} x ${item.qty}</small>
-          </div>
-          <div>
-            <button class="qty-btn" onclick="changeQty('${item.id}', -1)">-</button>
-            <span>${item.qty}</span>
-            <button class="qty-btn" onclick="changeQty('${item.id}', 1)" ${item.qty >= Number(item.stock) ? 'disabled' : ''}>+</button>
-          </div>
-        </div>`;
+      html += '<div class="cart-item">' +
+        '<div>' +
+          '<strong>' + item.name + ' (' + item.rarity + ')</strong><br>' +
