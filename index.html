@@ -190,7 +190,12 @@ cardDiv.appendChild(tag);
 }
 var topDiv = document.createElement("div");
 var img = document.createElement("img");
-img.src = card.image || (imgBase + encodeURIComponent(card.code));
+var safeCode = String(card.code || "").trim().replace(///g, "-");
+img.src = card.image || ("images/" + safeCode + ".jpg");
+img.onerror = function() {
+this.onerror = null;
+this.src = imgBase + encodeURIComponent(card.code);
+};
 img.alt = card.name;
 img.loading = "lazy";
 topDiv.appendChild(img);
